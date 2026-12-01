@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#050b14">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Noto+Sans+Tamil:wght@400;600&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one-column phone HUD. Orb on top, conversation log, command bar pinned at the bottom. */
+:root{
+  --bg:#050b14; --panel:#0b1626; --line:#17304d; --fg:#d9ecff; --muted:#7f9bb8;
+  --accent:#2aa8ff; --accent2:#00e5c3; --warn:#ffb347;
+  --display:'Rajdhani','Noto Sans Tamil',system-ui,sans-serif;
+  --body:'Inter','Noto Sans Tamil',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+.app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto;gap:12px;padding-block:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:700 22px/1 var(--display);letter-spacing:.18em;text-transform:uppercase;margin:0;color:var(--accent)}
+.gear{background:none;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 12px;font:inherit;min-height:40px}
+.orbwrap{display:grid;place-items:center;padding:4px 0}
+.orb{width:128px;height:128px;border-radius:50%;position:relative;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 45%,#0d4f8f 0,#073055 55%,#041526 100%);
+  box-shadow:0 0 0 1px var(--line),0 0 38px #0a5fa855 inset,0 0 30px #1b86d433}
+.orb::before,.orb::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid #2aa8ff55;border-top-color:transparent}
+.orb::after{inset:-20px;border-color:#00e5c344;border-bottom-color:transparent}
+.orb span{font:700 13px var(--display);letter-spacing:.2em;text-transform:uppercase;color:#9fd6ff;max-width:100px;text-align:center;overflow-wrap:anywhere}
+.orb.listening{box-shadow:0 0 0 1px var(--accent2),0 0 40px #00e5c366 inset,0 0 36px #00e5c355}
+.orb.speaking::before{animation:spin 2.4s linear infinite}
+.orb.speaking::after{animation:spin 3.6s linear infinite reverse}
+.orb.listening::before{animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.state{text-align:center;color:var(--muted);font:600 12px var(--display);letter-spacing:.22em;text-transform:uppercase;min-height:16px}
+.log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+.msg{max-width:86%;padding:9px 12px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:#10335a;border:1px solid #1d4f82}
+.msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:none;background:var(--panel);border:1px solid var(--line);color:var(--fg);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;min-height:36px}
+.bar{display:flex;gap:8px;align-items:center;padding-bottom:max(0px,env(safe-area-inset-bottom,0px))}
+.bar input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:12px;font:inherit;font-size:16px;min-height:48px}
+.btn{border:0;border-radius:12px;min-height:48px;min-width:48px;padding:0 14px;font:700 15px var(--display);letter-spacing:.08em;background:var(--accent);color:#03111f}
+.btn.mic{background:var(--panel);border:1px solid var(--accent2);color:var(--accent2)}
+.btn.mic.on{background:var(--accent2);color:#03111f}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
+label{font:600 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:grid;gap:6px}
+.sheet input[type=text]{background:var(--bg);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:10px;font:inherit;font-size:16px}
+select{background:var(--bg);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:10px;font:inherit;font-size:16px;width:100%;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:10px;font:inherit;min-height:44px}
+.seg button[aria-pressed=true]{border-color:var(--accent);background:#0f3358;color:#fff}
+.note{font-size:12px;color:var(--muted);line-height:1.45}
+@media (prefers-reduced-motion:reduce){.orb::before,.orb::after{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 id="title">Jarvis</h1>
+    <button class="gear" id="gear" aria-expanded="false">Settings</button>
+  </header>
+
+  <section class="sheet" id="settings" hidden>
+    <label for="nameIn">Assistant name
+      <input type="text" id="nameIn" maxlength="20" autocomplete="off">
+    </label>
+    <div>
+      <label id="langLbl">Language</label>
+      <div class="seg" role="group" aria-labelledby="langLbl">
+        <button data-lang="auto" aria-pressed="true">Auto</button>
+        <button data-lang="en" aria-pressed="false">English</button>
+        <button data-lang="ta" aria-pressed="false">தமிழ்</button>
+      </div>
+    </div>
+    <label for="voiceEn">English voice <select id="voiceEn"></select></label>
+    <label for="voiceTa">Tamil voice <select id="voiceTa"></select></label>
+    <label for="rate">Speed <input type="range" id="rate" min="0.6" max="1.4" step="0.05" value="1"></label>
+    <label for="pitch">Pitch <input type="range" id="pitch" min="0.6" max="1.6" step="0.05" value="1"></label>
+    <div class="seg"><button type="button" id="testEn">Test English</button><button type="button" id="testTa">Test தமிழ்</button></div>
+    <p class="note">Auto answers in Tamil when you speak or type Tamil, and in English otherwise. Notes and your assistant's name stay on this phone only. The mic uses your phone's built-in speech recognition (Google on Android); typing sends nothing anywhere. Spoken Tamil needs a Tamil voice installed in your phone's text-to-speech settings.</p>
+  </section>
+
+  <div class="orbwrap"><div class="orb" id="orb"><span id="orbName">Jarvis</span></div></div>
+  <div class="state" id="state">Ready</div>
+
+  <div class="log" id="log" aria-live="polite"></div>
+
+  <div class="chips" id="chips"></div>
+
+  <form class="bar" id="form">
+    <button type="button" class="btn mic" id="mic" aria-label="Speak" hidden>MIC</button>
+    <input id="text" type="text" placeholder="Type or say something" autocomplete="off" enterkeyhint="send">
+    <button class="btn" type="submit">SEND</button>
+  </form>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var store={get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+  var S={name:store.get('name','Jarvis'),lang:store.get('lang','auto'),notes:store.get('notes',[]),timers:[],voiceEn:store.get('voiceEn',''),voiceTa:store.get('voiceTa',''),rate:store.get('rate',1),pitch:store.get('pitch',1)};
+  var isTamil=function(t){return /[஀-௿]/.test(t)};
+
+  /* ---------- UI helpers ---------- */
+  function paintName(){$('title').textContent=S.name;$('orbName').textContent=S.name;document.title=S.name;$('nameIn').value=S.name}
+  function setState(t){$('state').textContent=t}
+  function add(who,t){var d=document.createElement('div');d.className='msg '+who;d.textContent=t;$('log').appendChild(d);$('log').scrollTop=$('log').scrollHeight}
+  function paintLang(){document.querySelectorAll('[data-lang]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.lang===S.lang)})}
+
+  /* ---------- speech out (on-device voice) ---------- */
+  var voices=[];
+  function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){voices=[]}fillVoices()}
+  function fillVoices(){
+    [['voiceEn','en'],['voiceTa','ta']].forEach(function(p){
+      var sel=$(p[0]);if(!sel)return;
+      sel.textContent='';
+      var o=document.createElement('option');o.value='';o.textContent='Phone default';sel.appendChild(o);
+      voices.filter(function(x){return x.lang.toLowerCase().replace('_','-').indexOf(p[1])===0}).forEach(function(x){
+        var op=document.createElement('option');op.value=x.name;op.textContent=x.name+' ('+x.lang+')';sel.appendChild(op)});
+      sel.value=S[p[0]];
+      if(sel.value!==S[p[0]])sel.value='';
+    });
+  }
+  loadVoices();try{speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
+  function speak(text,ta){
+    if(!('speechSynthesis' in window))return;
+    try{
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(text);
+      var want=ta?'ta':'en';
+      var v=voices.filter(function(x){return x.lang.toLowerCase().indexOf(want)===0});
+      if(!ta){var inV=v.filter(function(x){return /en-in/i.test(x.lang)});if(inV.length)v=inV}
+      var pref=ta?S.voiceTa:S.voiceEn;
+      var chosen=pref?voices.filter(function(x){return x.name===pref}):[];
+      if(chosen.length)v=chosen;
+      u.rate=S.rate;u.pitch=S.pitch;
+      if(v.length)u.voice=v[0];
+      u.lang=v.length?v[0].lang:(ta?'ta-IN':'en-IN');
+      u.onstart=function(){$('orb').classList.add('speaking');setState('Speaking')};
+      u.onend=u.onerror=function(){$('orb').classList.remove('speaking');setState('Ready')};
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  /* ---------- replies ---------- */
+  function reply(t,ta){add('ai',t);speak(t,ta)}
+  function pad(n){return n<10?'0'+n:''+n}
+  function timeStr(d){var h=d.getHours(),m=pad(d.getMinutes()),ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+m+' '+ap}
+  var DAYS_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var DAYS_TA=['ஞாயிறு','திங்கள்','செவ்வாய்','புதன்','வியாழன்','வெள்ளி','சனி'];
+  var MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function useTa(t){return S.lang==='ta'||(S.lang==='auto'&&isTamil(t))}
+
+  function handle(raw){
+    var t=raw.trim();if(!t)return;
+    add('me',t);
+    var ta=useTa(t), l=t.toLowerCase(), m;
+    var now=new Date();
+
+    if(/^(help|உதவி)/.test(l)){
+      return reply(ta?
+        'நான் செய்யக்கூடியவை:\n• நேரம் / தேதி\n• "நினைவில் வை ..." – குறிப்பு சேமி\n• "குறிப்புகள்" – குறிப்புகளை காட்டு\n• "டைமர் 5 நிமிடம்"\n• "தேடு ..." – Google தேடல்\n• "YouTube ..." \n• "உன் பெயர் ..." – பெயர் மாற்று':
+        'Here is what I can do:\n• "time" or "date"\n• "remember buy milk" – save a note\n• "notes" – show your notes\n• "clear notes"\n• "timer 5 minutes"\n• "search cricket score" – Google search\n• "youtube Ilaiyaraaja songs"\n• "open whatsapp"\n• "your name is Friday" – rename me\n• "hello", "how are you", "joke"',ta);
+    }
+    if(/(^|\s)(hi|hello|hey|vanakkam)\b/.test(l)||/வணக்கம்/.test(t))
+      return reply(ta?'வணக்கம்! நான் '+S.name+'. உங்களுக்கு என்ன உதவி வேண்டும்?':'Hello! I am '+S.name+'. How can I help you?',ta);
+    if(/how are you|எப்படி இருக்க/.test(l))
+      return reply(ta?'நான் நன்றாக இருக்கிறேன், நன்றி! நீங்கள் எப்படி இருக்கிறீர்கள்?':'I am doing great, thank you! How are you?',ta);
+    if(/thank|நன்றி/.test(l)) return reply(ta?'மகிழ்ச்சி!':'You are welcome!',ta);
+    if(/\btime\b|நேரம்/.test(l))
+      return reply(ta?'இப்போது நேரம் '+timeStr(now):'It is '+timeStr(now)+'.',ta);
+    if(/\b(date|day|today)\b|தேதி|இன்று/.test(l))
+      return reply(ta?'இன்று '+DAYS_TA[now.getDay()]+', '+now.getDate()+' '+MON[now.getMonth()]+' '+now.getFullYear():
+        'Today is '+DAYS_EN[now.getDay()]+', '+now.getDate()+' '+MON[now.getMonth()]+' '+now.getFullYear()+'.',ta);
+    if((m=t.match(/^(?:your name is|call yourself|rename to)\s+(.{1,20})$/i))||(m=t.match(/^உன் பெயர்\s+(.{1,20})$/))){
+      S.name=m[1].trim();store.set('name',S.name);paintName();
+      return reply(ta?'சரி, இனி என் பெயர் '+S.name:'Okay, my name is now '+S.name+'.',ta);
+    }
+    if((m=t.match(/^(?:remember|note|save)\s+(.+)$/i))||(m=t.match(/^நினைவில் வை\s+(.+)$/))){
+      S.notes.push(m[1]);store.set('notes',S.notes);
+      return reply(ta?'சேமித்தேன்: '+m[1]:'Saved: '+m[1],ta);
+    }
+    if(/clear notes|delete notes|குறிப்புகளை அழி/.test(l)){
+      S.notes=[];store.set('notes',S.notes);return reply(ta?'எல்லா குறிப்புகளும் அழிக்கப்பட்டன.':'All notes cleared.',ta);
+    }
+    if(/\bnotes?\b|குறிப்பு/.test(l)){
+      if(!S.notes.length)return reply(ta?'குறிப்புகள் எதுவும் இல்லை.':'You have no notes yet. Say "remember" and something.',ta);
+      return reply((ta?'உங்கள் குறிப்புகள்:\n':'Your notes:\n')+S.notes.map(function(n,i){return (i+1)+'. '+n}).join('\n'),ta);
+    }
+    if((m=l.match(/timer\s+(\d+)\s*(sec|second|seconds|min|minute|minutes|வினாடி|நிமிட)?/))||(m=t.match(/டைமர்\s+(\d+)\s*(வினாடி|நிமிட)?/))){
+      var n=+m[1], sec=/sec|வினாடி/.test(m[2]||'')?n:n*60;
+      setTimeout(function(){reply(ta?'டைமர் முடிந்தது!':'Time is up! Your timer is done.',ta);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}},sec*1000);
+      return reply(ta?n+(sec===n?' வினாடி':' நிமிடம்')+' டைமர் தொடங்கியது.':'Timer set for '+n+(sec===n?' seconds.':' minutes.'),ta);
+    }
+    if((m=t.match(/^(?:search|google|தேடு)\s+(.+)$/i))){
+      reply(ta?'தேடுகிறேன்: '+m[1]:'Searching for '+m[1],ta);
+      return window.open('https://www.google.com/search?q='+encodeURIComponent(m[1]),'_blank');
+    }
+    if((m=t.match(/^(?:youtube|play)\s+(.+)$/i))){
+      reply(ta?'YouTube-ல் திறக்கிறேன்':'Opening YouTube for '+m[1],ta);
+      return window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(m[1]),'_blank');
+    }
+    if((m=l.match(/^open\s+(whatsapp|youtube|instagram|gmail|maps|google)/))){
+      var urls={whatsapp:'https://web.whatsapp.com',youtube:'https://www.youtube.com',instagram:'https://www.instagram.com',gmail:'https://mail.google.com',maps:'https://maps.google.com',google:'https://www.google.com'};
+      reply('Opening '+m[1],false);return window.open(urls[m[1]],'_blank');
+    }
+    if(/joke|ஜோக்/.test(l)){
+      var j=ta?['ஆசிரியர்: ஏன் லேட்? மாணவன்: பள்ளிக்கு வர வேண்டாம் என்று போர்டில் எழுதியிருந்தது – "Go Slow, School Ahead"!']:
+        ['Why did the phone wear glasses? Because it lost its contacts!','Why do programmers prefer dark mode? Because light attracts bugs!','I told my computer I needed a break. It said: no problem, I will go to sleep.'];
+      return reply(j[Math.floor(Math.random()*j.length)],ta);
+    }
+    if(/your name|who are you|நீ யார்/.test(l))
+      return reply(ta?'நான் '+S.name+', உங்கள் தனிப்பட்ட உதவியாளர்.':'I am '+S.name+', your personal assistant.',ta);
+    reply(ta?'மன்னிக்கவும், அது எனக்கு இன்னும் புரியவில்லை. "உதவி" என்று சொல்லுங்கள்.':'Sorry, I do not understand that yet. Say "help" to see what I can do.',ta);
+  }
+
+  /* ---------- speech in (Chrome speech recognition) ---------- */
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, listening=false;
+  if(SR){
+    $('mic').hidden=false;
+    $('mic').onclick=function(){
+      if(listening){try{rec.stop()}catch(e){}return}
+      rec=new SR();
+      rec.lang=S.lang==='ta'?'ta-IN':'en-IN';
+      rec.interimResults=false;rec.maxAlternatives=1;
+      rec.onstart=function(){listening=true;$('mic').classList.add('on');$('orb').classList.add('listening');setState('Listening')};
+      rec.onend=function(){listening=false;$('mic').classList.remove('on');$('orb').classList.remove('listening');if($('state').textContent==='Listening')setState('Ready')};
+      rec.onerror=function(e){setState(e.error==='not-allowed'?'Mic blocked':'Ready')};
+      rec.onresult=function(e){handle(e.results[0][0].transcript)};
+      try{rec.start()}catch(e){}
+    };
+  }
+
+  /* ---------- wiring ---------- */
+  $('form').onsubmit=function(e){e.preventDefault();var v=$('text').value;$('text').value='';handle(v)};
+  var CHIPS=['help','time','date','notes','timer 1 minute','joke'];
+  CHIPS.forEach(function(c){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c;b.onclick=function(){handle(c)};$('chips').appendChild(b)});
+  $('gear').onclick=function(){var s=$('settings');s.hidden=!s.hidden;$('gear').setAttribute('aria-expanded',!s.hidden)};
+  $('nameIn').oninput=function(){var v=this.value.trim()||'Jarvis';S.name=v;store.set('name',v);paintName()};
+  document.querySelectorAll('[data-lang]').forEach(function(b){b.onclick=function(){S.lang=b.dataset.lang;store.set('lang',S.lang);paintLang()}});
+  ['voiceEn','voiceTa'].forEach(function(k){$(k).onchange=function(){S[k]=this.value;store.set(k,S[k])}});
+  ['rate','pitch'].forEach(function(k){$(k).value=S[k];$(k).oninput=function(){S[k]=+this.value;store.set(k,S[k])}});
+  $('testEn').onclick=function(){speak('Hello, I am '+S.name+'. How can I help you?',false)};
+  $('testTa').onclick=function(){speak('வணக்கம், நான் '+S.name+'. உங்களுக்கு எப்படி உதவலாம்?',true)};
+
+  paintName();paintLang();
+  add('ai','Hello. I am '+S.name+'. Type or tap the mic and say "help" to see what I can do.');
+})();
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+</script>
+</body>
+</html>
